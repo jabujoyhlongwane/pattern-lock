@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Canvas Pattern Lock</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #1a1a1a;
+            color: white;
+            font-family: sans-serif;
+            touch-action: none; /* Prevents scrolling while drawing */
+        }
+        canvas {
+            background: #2a2a2a;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            cursor: crosshair;
+        }
+        #output {
+            margin-top: 20px;
+            font-size: 1.2rem;
+            color: #4CAF50;
+        }
+    </style>
+</head>
+<body>
+
+    <h2>Draw Pattern</h2>
+    <canvas id="patternCanvas" width="300" height="300"></canvas>
+    <div id="output">Pattern: </div>
+
+    <script>
+        const canvas = document.getElementById('patternCanvas');
+        const ctx = canvas.getContext('2d');
+        const output = document.getElementById('output');
+
+        const size = 3; // 3x3 grid
+        const nodes = [];
+        const selectedNodes = [];
+        let isDrawing = false;
+        let mousePos = { x: 0, y: 0 };
+
+        // Configuration
+        const nodeRadius = 10;
+        const hitRadius = 25; // Area where a node is considered "captured"
+        const padding = 50;
+
+        // 1. Initialize Grid Nodes
+        function initNodes() {
+            const spacing = (canvas.width - padding * 2) / (size - 1);
+            for (let i = 0; i < size; i++) {
+                for (let j = 0; j < size; j++) {
+                    nodes.push({
+                        x: padding + j * spacing,
+                        y: padding + i * spacing,
+                        id: i * size + j
+                    });
+                }
+            }
+        }
+
+        // 2. Event Listeners
+        canvas.addEventListener('mousedown', startDrawing);
+        window.addEventListener('mousemove', draw);
+        window.addEventListener('mouseup', stopDrawing);
+        
+        // Touch support
+        canvas.addEventListener('touchstart', (e) => startDrawing(e.touches[0]));
+        window.addEventListener('touchmove', (e) => draw(e.touches[0]));
+        window.addEventListener('touchend', stopDrawing);
+
+        function startDrawing(e) {
+            isDrawing = true;
+            selectedNodes.length = 0;
+            updateMousePos(e);
+            handleNodeCapture();
+            render();
+        }
+
+        function draw(e) {
+            if (!isDrawing) return;
+            updateMousePos(e);
+            handleNodeCapture();
+            render();
+        }
+
+        function stopDrawing() {
+            if (!isDrawing) return;
+            isDrawing = false;
+            output.innerText = `Pattern: ${selectedNodes.map(n => n.id).join(' - ')}`;
+            setTimeout(reset, 1000); // Reset UI after 1 second
+        }
+
+        function updateMousePos(e) {
+            const rect = canvas.getBoundingClientRect();
+            mousePos = {
+                x: e.clientX - rect.left,
+                y: e.clientY - rect.top
+            };
+        }
+
+        function handleNodeCapture() {
+            nodes.forEach(node => {
+                const dist = Math.hypot(node.x - mousePos.x, node.y - mousePos.y);
+                if (dist < hitRadius && !selectedNodes.includes(node)) {
+                    selectedNodes.push(node);
+                }
+            });
+        }
+
+        // 3. Rendering Logic
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Connection Lines
+            if (selectedNodes.length > 0) {
+                ctx.beginPath();
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = '#4CAF50';
+                ctx.lineJoin = 'round';
+                ctx.lineCap = 'round';
+                
+                ctx.moveTo(selectedNodes[0].x, selectedNodes[0].y);
+                for (let i = 1; i < selectedNodes.length; i++) {
+                    ctx.lineTo(selectedNodes[i].x, selectedNodes[i].y);
+                }
+
+                if (isDrawing) {
+                    ctx.lineTo(mousePos.x, mousePos.y);
+                }
+                ctx.stroke();
+            }
+
+            // Draw Nodes
+            nodes.forEach(node => {
+                const isSelected = selectedNodes.includes(node);
+                
+                // Outer circle
+                ctx.beginPath();
+                ctx.arc(node.x, node.y, nodeRadius, 0, Math.PI * 2);
+                ctx.fillStyle = isSelected ? '#4CAF50' : '#555';
+                ctx.fill();
+
+                // Glow effect for selected
+                if (isSelected) {
+                    ctx.beginPath();
+                    ctx.arc(node.x, node.y, nodeRadius + 5, 0, Math.PI * 2);
+                    ctx.strokeStyle = 'rgba(76, 175, 80, 0.3)';
+                    ctx.stroke();
+                }
+            });
+        }
+
+        function reset() {
+            if (!isDrawing) {
+                selectedNodes.length = 0;
+                render();
+            }
+        }
+
+        initNodes();
+        render();
+    </script>
+</body>
+</html>
